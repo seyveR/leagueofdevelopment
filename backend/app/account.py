@@ -88,7 +88,7 @@ def export(user=Depends(current_user),db=Depends(get_db)):
     org=db.scalar(select(Organization).where(Organization.owner_id==user.id))
     if org:
         result['organization']=data(org,'id name description city contact status reason document_id')
-        result['program_details']=[data(p,'club_id format price_rub tags photos schedule promotion status reason') for p in db.scalars(select(ProgramInfo).where(ProgramInfo.organization_id==org.id))]
+        result['program_details']=[data(p,'club_id format price_rub tags photos schedule district promotion status reason') for p in db.scalars(select(ProgramInfo).where(ProgramInfo.organization_id==org.id))]
     return result
 class DeleteInput(Input):password:str=Field(min_length=1,max_length=128);confirmation:str
 @router.post('/account/delete')

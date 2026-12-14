@@ -54,6 +54,7 @@ class FeedbackInput(Input):
 
 class OpenInput(Input):
     club_id: str
+    purpose: Literal['strengths','support'] = 'strengths'
     request_id: str = Field(pattern=r'^[a-f0-9-]{36}$')
 
 class ClubInput(Input):

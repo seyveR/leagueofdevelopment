@@ -137,7 +137,7 @@ def start(body:StartInput,user=Depends(parent),db=Depends(get_db)):
     from .platform_services import consent_required
     consent_required(db,user)
     # Row-lock on child serializes starts, including concurrent retries.
-    old=db.scalar(select(TestSession).where(TestSession.child_id==child.id,TestSession.status=='in_progress',TestSession.algorithm_version.not_in(['domains-1.0.0','discovery-1.0.0','discovery-2.0.0','discovery-2.1.0'])))
+    old=db.scalar(select(TestSession).where(TestSession.child_id==child.id,TestSession.status=='in_progress',TestSession.algorithm_version.not_in(['domains-1.0.0','discovery-1.0.0','discovery-2.0.0','discovery-2.1.0','discovery-2.2.0'])))
     if old: return old
     existing=db.get(TestSession,body.request_id)
     if existing:
@@ -202,9 +202,11 @@ def complete(id:str,user=Depends(parent),db=Depends(get_db)):
     if previous:return previous
     tasks=adaptive.tasks_for(db,s);answers={a.task_id:a.option_id for a in db.scalars(select(Answer).where(Answer.session_id==id)).all()}
     if s.position!=len(tasks) or set(answers)!={t['id'] for t in tasks}: raise HTTPException(409,'Ответьте на все обязательные задания')
-    if s.algorithm_version not in (assessment.VERSION,'familiarisation-2.0.0','domains-1.0.0','discovery-1.0.0','discovery-2.0.0','discovery-2.1.0'): raise HTTPException(409,'Нужна сохранённая версия алгоритма')
+    if s.algorithm_version not in (assessment.VERSION,'familiarisation-2.0.0','domains-1.0.0','discovery-1.0.0','discovery-2.0.0','discovery-2.1.0','discovery-2.2.0'): raise HTTPException(409,'Нужна сохранённая версия алгоритма')
     if s.algorithm_version.startswith('discovery-'):
-        if s.algorithm_version=='discovery-2.1.0':
+        if s.algorithm_version=='discovery-2.2.0':
+            from .discovery_v22 import evaluate as evaluate_journey
+        elif s.algorithm_version=='discovery-2.1.0':
             from .discovery_v21 import evaluate as evaluate_journey
         elif s.algorithm_version=='discovery-2.0.0':
             from .discovery_v2 import evaluate as evaluate_journey
@@ -230,7 +232,7 @@ def result_get(id:str,user=Depends(parent),db=Depends(get_db)):
 def recommendations(db,s):
     if s.algorithm_version.startswith('discovery-'):
         from .recommendation_v2 import recommendations as market_recommendations
-        return market_recommendations(s.id,user=db.get(User,db.get(Child,s.child_id).owner_id),db=db,format='',max_price=None,schedule='')
+        return market_recommendations(s.id,user=db.get(User,db.get(Child,s.child_id).owner_id),db=db,format='',max_price=None,schedule='',purpose='strengths')
     r=db.scalar(select(Result).where(Result.session_id==s.id))
     if not r:raise HTTPException(409,'Сначала завершите тест')
     age=s.child_snapshot['age'];city=s.child_snapshot['city'].strip().casefold()
@@ -274,7 +276,7 @@ def club_open(id:str,body:OpenInput,user=Depends(parent),db=Depends(get_db)):
         if old.session_id!=id or old.club_id!=body.club_id:raise HTTPException(409,'Идентификатор события уже использован')
         return {'ok':True}
     from .recommendation_v2 import recommendations as weighted_recommendations
-    allowed=recommendations(db,s)+weighted_recommendations(id,format='',max_price=None,schedule='',user=user,db=db)
+    allowed=weighted_recommendations(id,format='',max_price=None,schedule='',purpose='support',user=user,db=db) if body.purpose=='support' else recommendations(db,s)+weighted_recommendations(id,format='',max_price=None,schedule='',purpose='strengths',user=user,db=db)
     if body.club_id not in [r['club'].id for r in allowed]: raise HTTPException(422,'Кружок отсутствует в рекомендациях')
     db.add(Event(user_id=user.id,session_id=id,club_id=body.club_id,kind='club_open',request_id=body.request_id));db.commit();return {'ok':True}
 

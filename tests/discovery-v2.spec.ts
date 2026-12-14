@@ -17,16 +17,28 @@ test('20 заданий: продолжение, основное спортив
   for(let n=0;n<20;n++){
     await expect(page.getByText(`Ребёнок 5 · Задание ${n+1} из 20`,{exact:true})).toBeVisible();
     if(n===13){await page.reload();await expect(page.getByText('Ребёнок 5 · Задание 14 из 20',{exact:true})).toBeVisible();}
-    const detail=await (await page.request.get('/api/journey/'+id)).json();const t=detail.task;const sport=t.id.includes('-sport-');
-    if(t.mechanic==='order'){
-      const ids=t.config.choices.map((c:{id:string})=>c.id).sort((a:string,b:string)=>Number(a)-Number(b));if(!sport)ids.reverse();
+    const detail=await (await page.request.get('/api/journey/'+id)).json();const t=detail.task;const good=['attention','planning'].includes(t.category);
+    if(t.mechanic==='memory'){
+      await page.getByRole('button',{name:'Скрыть и ответить',exact:true}).click();
+      await page.reload();await expect(page.getByRole('heading',{name:'Выбери картинки, которые ты запомнил.',exact:true})).toBeVisible();
+      await page.locator('[data-choice-id="1"]').click();
+    }else if(t.mechanic==='targets'){
+      const target=t.prompt.includes('⭐')?'⭐':'🟡';
+      for(const choice of t.config.choices.filter((c:{label:string})=>c.label===target))await page.locator(`[data-choice-id="${choice.id}"]`).click();
+    }else if(t.mechanic==='order'){
+      const ids=t.config.choices.map((c:{id:string})=>c.id).sort((a:string,b:string)=>Number(a)-Number(b));if(!good)ids.reverse();
+      await expect(page.getByText('Выбери карточку',{exact:true})).toHaveCount(0);
       for(const choice of ids)await page.locator(`[data-choice-id="${choice}"]`).click();
-    }else await page.locator(`[data-choice-id="${t.mechanic==='preference'?(sport?'0':'2'):(sport?'0':'1')}"]`).click();
+    }else await page.locator(`[data-choice-id="${good?'0':'1'}"]`).click();
     await page.getByRole('button',{name:'Сохранить и дальше',exact:true}).click();
   }
   await page.getByRole('button',{name:'Посмотреть результат',exact:true}).click();await expect(page.getByRole('heading',{name:'Выполнено 20 из 20',exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Спорт и движение',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Можно попробовать',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Спорт и движение',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Результаты по когнитивным заданиям',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Над чем поработать',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Можно попробовать',exact:true})).toHaveCount(0);
   await page.screenshot({path:'test-results/balanced-sport-result.png',fullPage:true});
+  await page.getByRole('link',{name:'Подобрать кружки для практики',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Кружки для практики',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Связаться с кружком',exact:true}).first().click();await expect(page.getByRole('heading',{name:'Запись на пробное занятие',exact:true})).toBeVisible();
+  await page.goto(`/sessions/${id}/result`);
   await page.getByRole('link',{name:'Подобрать кружки',exact:true}).click();await expect(page.getByRole('heading',{name:/Лёгкая атлетика/})).toBeVisible();await expect(page.getByRole('heading',{name:/робототехника|Подготовка к школе/i})).toHaveCount(0);
 });
 
@@ -39,4 +51,15 @@ test('запись в старшую программу блокирует мл�
   const detail=await (await page.request.get('/api/market/programs/'+program.id)).json();
   const rejected=await page.request.post('/api/bookings',{headers,data:{child_id:children[0].id,slot_id:detail.slots[0].id,request_id:crypto.randomUUID(),contact:'parent@example.com',consent:true}});expect(rejected.status()).toBe(422);
   await page.getByLabel('Ребёнок',{exact:false}).selectOption(children[1].id);await expect(page.getByRole('button',{name:'Оставить заявку',exact:true})).toBeEnabled();
+});
+
+test('фильтр района, сравнение и верхняя стрелка назад',async({page})=>{
+  await setup(page,[5]);await page.goto('/programs');
+  await page.getByLabel('Район / округ',{exact:true}).fill('Октябрьский');await page.getByRole('button',{name:'Показать',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Школа творческого развития «Пчёлка»',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Творческая робототехника',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Сравнить',exact:true}).first().click();await expect(page.getByRole('heading',{name:'Сравнение: 1 из 3',exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Связаться с кружком',exact:true}).first().click();await expect(page).toHaveURL(/\/programs\/.+/);
+  await page.getByRole('button',{name:'Назад',exact:true}).click();await expect(page).toHaveURL(/\/programs$/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });

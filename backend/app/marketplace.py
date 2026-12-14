@@ -17,7 +17,7 @@ from .platform_services import partner_org,owns_program,consent_required,notify,
 router=APIRouter(prefix='/api',tags=['Маркетплейс'])
 def data(row,fields):return {key:getattr(row,key) for key in fields.split()}
 ORG_FIELDS='id name description city contact status reason document_id'
-INFO_FIELDS='club_id organization_id format price_rub tags photos schedule promotion status reason'
+INFO_FIELDS='club_id organization_id format price_rub tags photos schedule promotion district status reason'
 CLUB_FIELDS='id name description min_age max_age city address phone price photo_url archived'
 
 class OrganizationInput(Input):
@@ -74,6 +74,7 @@ class ProgramInput(ClubInput):
     photos:list[str]=Field(default_factory=list,max_length=6)
     schedule:str=Field(default='Уточняется',max_length=300)
     promotion:str=Field(default='',max_length=500)
+    district:str=Field(default='',max_length=80)
 
 def program_data(db,club):
     info=db.get(ProgramInfo,club.id)
@@ -93,7 +94,7 @@ def add_program(body:ProgramInput,user=Depends(current_user),db=Depends(get_db))
     if body.request_id:
         old=db.get(Club,body.request_id)
         if old:owns_program(db,user,old.id);return program_data(db,old)
-    values=body.model_dump();extra={k:values.pop(k) for k in ['format','price_rub','tags','photos','schedule','promotion']};request=values.pop('request_id')
+    values=body.model_dump();extra={k:values.pop(k) for k in ['format','price_rub','tags','photos','schedule','promotion','district']};request=values.pop('request_id')
     values['archived']=True;club=Club(**values,**({'id':request} if request else {}));db.add(club);db.flush()
     db.add(ProgramInfo(club_id=club.id,organization_id=org.id,status='pending',**extra));db.add(Rule(club_id=club.id,metric='any',explanation='Программа соответствует выбранным условиям.'))
     audit(db,user,'program.create',club.id);db.commit();return program_data(db,club)
@@ -101,7 +102,7 @@ def add_program(body:ProgramInput,user=Depends(current_user),db=Depends(get_db))
 def edit_program(id:str,body:ProgramInput,user=Depends(current_user),db=Depends(get_db)):
     info=owns_program(db,user,id,True);validate_photos(db,user,body.photos);club=db.get(Club,id)
     for key,value in body.model_dump(exclude={'request_id'}).items():
-        if key in ['format','price_rub','tags','photos','schedule','promotion']:setattr(info,key,value)
+        if key in ['format','price_rub','tags','photos','schedule','promotion','district']:setattr(info,key,value)
         else:setattr(club,key,value)
     info.status='archived' if body.archived else 'pending';info.reason='';club.archived=True
     audit(db,user,'program.edit',id,info.status);db.commit();return program_data(db,club)
@@ -144,7 +145,8 @@ def public_program(db,id):
     if not club or club.archived or (info and info.status!='approved') or (org and org.status!='approved'):raise HTTPException(404,'Программа недоступна')
     return club,info
 @router.get('/market/programs')
-def market(age:int|None=None,city:str='',max_price:int|None=None,format:str='',schedule:str='',interest:str='',user=Depends(parent),db=Depends(get_db)):
+def market(age:int|None=None,city:str='',max_price:int|None=None,format:str='',schedule:str='',interest:str='',district:str=Query('',max_length=80),user=Depends(parent),db=Depends(get_db)):
+    district=district.strip().casefold().removesuffix(' округ').removesuffix(' район').strip()
     if age is not None and not 1<=age<=17:raise HTTPException(422,'Возраст должен быть от 1 до 17 лет')
     if max_price is not None and not 0<=max_price<=1000000:raise HTTPException(422,'Проверьте бюджет')
     if format not in ('','online','offline','hybrid') or len(city)>80 or len(schedule)>300 or len(interest)>40:raise HTTPException(422,'Проверьте фильтры')
@@ -155,6 +157,7 @@ def market(age:int|None=None,city:str='',max_price:int|None=None,format:str='',s
         if age is not None and not c.min_age<=age<=c.max_age:continue
         if city and c.city.casefold()!=city.strip().casefold():continue
         if max_price is not None and (not info or info.price_rub>max_price):continue
+        if district and (not info or district.strip().casefold() not in info.district.casefold()):continue
         if format and (not info or info.format!=format):continue
         if schedule and (not info or schedule.casefold() not in info.schedule.casefold()):continue
         if interest and (not info or interest.casefold() not in [t.casefold() for t in info.tags]):continue

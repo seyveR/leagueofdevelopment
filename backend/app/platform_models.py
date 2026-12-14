@@ -35,6 +35,7 @@ class ProgramInfo(Base):
     tags:Mapped[list]=mapped_column(JSON,default=list)
     photos:Mapped[list]=mapped_column(JSON,default=list)
     schedule:Mapped[str]=mapped_column(String(300),default='Уточняется')
+    district:Mapped[str]=mapped_column(String(80),default='',server_default='')
     promotion:Mapped[str]=mapped_column(String(500),default='')
     status:Mapped[str]=mapped_column(String(24),default='approved')
     reason:Mapped[str]=mapped_column(String(1000),default='')

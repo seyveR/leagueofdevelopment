@@ -1,0 +1,15 @@
+.cognitive-results{display:grid;gap:14px;margin:20px 0}
+.cognitive-metric{display:flex;align-items:center;gap:16px;margin:0;padding:20px}
+.cognitive-metric>div{flex:1;min-width:0}
+.cognitive-metric h3{margin:0 0 7px}
+.cognitive-icon{font-size:30px;flex-shrink:0}
+.cognitive-metric span:not(.cognitive-icon){font-size:14px}
+.cognitive-metric small{display:block;color:var(--muted);margin-top:8px;line-height:1.5}
+.cognitive-metric progress{margin-top:10px;height:12px;background:#eee9f5}
+.cognitive-metric progress::-webkit-progress-bar{background:#eee9f5}
+.cognitive-metric progress::-webkit-progress-value{background:#9680b9;border-radius:12px}
+.cognitive-metric progress::-moz-progress-bar{background:#9680b9;border-radius:12px}
+.practice-card{margin-top:28px;background:#fff5df}
+.direction-card{background:linear-gradient(115deg,#f0f3e5,#faf8f3)}
+.practice-card .button{width:100%;margin-top:12px}
+@media(min-width:900px){.cognitive-results{grid-template-columns:repeat(2,minmax(0,1fr))}}

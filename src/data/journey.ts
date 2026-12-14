@@ -1,7 +1,7 @@
 import {request} from './api';
 import type {Session} from '../domain/api-models';
 
-export const journeyVersion='discovery-2.1.0';
+export const journeyVersion='discovery-2.2.0';
 export function journeyPresentation(age:number){
   if(age<8)return {title:'Первые открытия',description:'Играй с картинками, собирай истории и решай маленькие задачи. В конце узнаем, какие занятия попробовать.'};
   if(age<11)return {title:'Мир исследователя',description:'Собирай планы и истории, находи закономерности и решай задачи. По твоим ответам подберём интересные кружки.'};
@@ -20,6 +20,10 @@ export type JourneyCatalog={available:boolean;groups:{min:number;max:number}[];a
 export type JourneyPayload={selected:string[]}|{buckets:string[]}|{item:string;reason:string}|{choice:string;strokes:Stroke[]};
 export type Metric={correct:number;total:number;percent:number};
 export type JourneyScores={completed:number;total:number;comment:string;
+  cognitive?:Record<string,Metric&{name:string;tasks:number}>;
+  support?:{code:string;name:string;message:string}[];
+  support_directions?:{code:string;name:string;reason:string}[];
+  alternatives?:{code:string;name:string;reason:string}[];
   task_details:{task_id:string;prompt:string;metric:string;score:Metric|null}[];
   directions:{code:string;name:string;reason:string}[];[key:string]:unknown};
 export const journey={

@@ -29,7 +29,7 @@ PROGRAMS=[
  ('school','vmeste','Подготовка к школе','Обучение чтению, развитие речи, памяти, мышления, моторики и навыков общения.',5,7,'3 600 ₽ в месяц',3600,'Пт, 18:00–18:45',['Подготовка к школе','Буквы','Цифры','Общение','Развитие памяти'],'social'),
  ('sand','vmeste','Песочная терапия','Индивидуальная консультация психолога с использованием песка. От 5 лет.',5,17,'2 500 ₽ за консультацию',2500,'По согласованию',['Психолог','Консультация'],'consultation'),
  ('career','vmeste','Профориентация','Обсуждение интересов, целей и будущей профессии с психологом. 7–11 класс.',12,17,'4 000 ₽ в месяц',4000,'По согласованию',['Психолог','Профессия','Интересы'],'social'),
- ('art','pchelka','Занятия для детей 3–6 лет','Игры-путешествия по музею, декоративно-прикладное творчество, музыка и рисование.',3,6,'550 ₽ за занятие',550,'Сб, с 10:00',['Творчество','Рисование','Музыка','Музей','Пение','Искусство','Лепка'],'art'),
+ ('art','pchelka','Школа творческого развития «Пчёлка»','Игры-путешествия по музею, декоративно-прикладное творчество, музыка и рисование.',3,6,'550 ₽ за занятие',550,'Сб, с 10:00',['Творчество','Рисование','Музыка','Музей','Пение','Искусство','Лепка'],'art'),
  ('gym3','feeriya','Художественная гимнастика · 3–4 года','Гимнастика, хореография и общая физическая подготовка для начинающих.',3,4,'4 800 ₽ в месяц',4800,'Вт, чт, 18:30–19:15',['Гимнастика','ОФП','Спорт','Танцы'],'sport'),
  ('gym4','feeriya','Художественная гимнастика · 4–5 лет','Гимнастика, хореография и общая физическая подготовка.',4,5,'7 200 ₽ в месяц',7200,'Пн, вт, чт, 17:00–18:30',['Гимнастика','ОФП','Спорт','Танцы'],'sport'),
  ('running','strela','Лёгкая атлетика и общая физическая подготовка','Тренировки по лёгкой атлетике, бег и общая физическая подготовка. Группы с 3 лет.',3,17,'5 000 ₽ в месяц',5000,'Пн, ср, пт, 16:00–18:00',['Бег','Лёгкая атлетика','Спорт','Физкультура'],'sport')]
@@ -42,11 +42,16 @@ def seed(db):
     orgs={o[0]:o for o in ORGS}
     for key,org,name,description,low,high,price,rub,schedule,tags,direction in PROGRAMS:
         id=uid('program/'+key)
-        if db.get(Club,id):continue
+        district='Ломоносовский' if org=='dnk' else 'Октябрьский'
+        existing=db.get(Club,id)
+        if existing:
+            info=db.get(ProgramInfo,id)
+            if info and not info.district and existing.address==orgs[org][4] and existing.city=='Архангельск':info.district=district
+            continue
         _,_,_,_,address,phone=orgs[org]
         photo='laboratory' if direction=='natural' else 'robot' if direction=='technical' else 'sport' if direction=='sport' else 'art'
         db.add(Club(id=id,name=name,description=description,min_age=low,max_age=high,city='Архангельск',address=address,phone=phone,price=price,photo_url=f'/catalog/{photo}.jpg',archived=False));db.flush()
-        db.add(ProgramInfo(club_id=id,organization_id=uid('org/'+org),price_rub=rub,format='offline',tags=tags+[f'direction:{direction}'],schedule=schedule,status='approved'))
+        db.add(ProgramInfo(club_id=id,organization_id=uid('org/'+org),price_rub=rub,format='offline',tags=tags+[f'direction:{direction}'],schedule=schedule,district=district,status='approved'))
         db.add(Rule(club_id=id,metric='any',priority=0,minimum=0,maximum=100,explanation='Подбор по возрасту и интересам.'))
     db.flush()
     refresh_slots(db)

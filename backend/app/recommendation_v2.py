@@ -31,11 +31,13 @@ def save_weights(body:Weights,user=Depends(admin),db=Depends(get_db)):
     else:row.weights=body.model_dump()
     audit(db,user,'recommendations.weights','weighted-1');db.commit();return row.weights
 @router.get('/market/recommendations/{id}')
-def recommendations(id:str,format:str='',max_price:int|None=Query(None,ge=0,le=1000000),schedule:str='',user=Depends(parent),db=Depends(get_db)):
+def recommendations(id:str,format:str='',max_price:int|None=Query(None,ge=0,le=1000000),schedule:str='',purpose:str=Query('strengths',pattern='^(strengths|support)$'),user=Depends(parent),db=Depends(get_db)):
     session=db.scalar(select(TestSession).join(Child).where(TestSession.id==id,Child.owner_id==user.id))
     if not session:raise HTTPException(404)
     result=db.scalar(select(Result).where(Result.session_id==id))
     if not result:raise HTTPException(409,'Сначала завершите задания')
+    cognitive=session.algorithm_version=='discovery-2.2.0'
+    if purpose=='support' and not cognitive:raise HTTPException(409,'Для подбора практики начните новый когнитивный маршрут')
     config=db.get(RecommendationConfig,'weighted-1');w=config.weights if config else Weights().model_dump();items=[]
     snapshot=session.child_snapshot;interests={s.casefold() for s in snapshot.get('interests',[])}
     for c,rule in db.execute(select(Club,Rule).join(Rule).where(Club.archived==False,Club.min_age<=snapshot['age'],Club.max_age>=snapshot['age'])):
@@ -43,8 +45,8 @@ def recommendations(id:str,format:str='',max_price:int|None=Query(None,ge=0,le=1
         try:club,info=public_program(db,c.id)
         except HTTPException:continue
         if session.algorithm_version.startswith('discovery-') and info and 'direction:consultation' in info.tags:continue
-        if session.algorithm_version in ('discovery-2.0.0','discovery-2.1.0'):
-            allowed=result.scores.get('recommended_codes',[])
+        if session.algorithm_version in ('discovery-2.0.0','discovery-2.1.0','discovery-2.2.0'):
+            allowed=result.scores.get('support_codes' if purpose=='support' else 'recommended_codes',[])
             if not info or not any('direction:'+d in info.tags for d in allowed):continue
         if format and (not info or info.format!=format):continue
         if max_price is not None and (not info or info.price_rub>max_price):continue
@@ -52,13 +54,18 @@ def recommendations(id:str,format:str='',max_price:int|None=Query(None,ge=0,le=1
         points=rule.priority;reasons=['Возраст и город соответствуют профилю на момент прохождения.']
         if info and interests.intersection(t.casefold() for t in info.tags):points+=w['interests'];reasons.append('Совпадают указанные интересы.')
         group=result.scores.get(rule.metric)
-        if session.algorithm_version in ('discovery-2.0.0','discovery-2.1.0'):
-            directions=[d for d in result.scores.get('recommended_codes',[]) if info and 'direction:'+d in info.tags]
+        if session.algorithm_version in ('discovery-2.0.0','discovery-2.1.0','discovery-2.2.0'):
+            directions=[d for d in allowed if info and 'direction:'+d in info.tags]
             direction=max(directions,key=lambda d:result.scores['affinities'][d])
             points+=w['result']*result.scores['affinities'][direction]/100
             primary={d['code'] for d in result.scores.get('directions',[])}
-            if direction in primary:points+=1000
-            reasons.append('Основное направление по результатам заданий.' if direction in primary else 'Выбран интерес к творческим занятиям.' if not primary else 'Дополнительное направление, прошедшее порог подбора.')
+            if purpose=='strengths' and direction in primary:points+=1000
+            if purpose=='support':
+                from .discovery_v22 import WEIGHTS
+                weak=[s for s in result.scores.get('support',[])[:2] if s['code'] in WEIGHTS[direction]]
+                points=rule.priority+w['result']*sum(WEIGHTS[direction][s['code']] for s in weak)
+                reasons.append('Занятия для дополнительной практики: '+', '.join(s['name'].lower() for s in weak)+'.')
+            else:reasons.append('Основное направление по результатам заданий.' if direction in primary else 'Дополнительное направление, прошедшее порог подбора.')
         elif session.algorithm_version=='discovery-1.0.0':
             from .journey_assessment import reason
             from .journey_content import DIRECTIONS
@@ -70,5 +77,5 @@ def recommendations(id:str,format:str='',max_price:int|None=Query(None,ge=0,le=1
         elif group and rule.minimum<=group['percent']<=rule.maximum:points+=w['result'];reasons.append('Совпало предварительное правило каталога для этого набора заданий.')
         for active,key,label in [(bool(format),'format','Выбранный формат.'),(max_price is not None,'budget','В пределах выбранного бюджета.'),(bool(schedule),'schedule','Совпало расписание.')]:
             if active:points+=w[key];reasons.append(label)
-        items.append({'club':c,'explanation':' '.join(reasons),'rules_version':'discovery-match-2.0.0' if session.algorithm_version in ('discovery-2.0.0','discovery-2.1.0') else 'discovery-match-1.0.0' if session.algorithm_version=='discovery-1.0.0' else 'weighted-1.0.0','score':points})
+        items.append({'club':c,'explanation':' '.join(reasons),'rules_version':'cognitive-match-1.0.0' if cognitive else 'discovery-match-2.0.0' if session.algorithm_version in ('discovery-2.0.0','discovery-2.1.0') else 'discovery-match-1.0.0' if session.algorithm_version=='discovery-1.0.0' else 'weighted-1.0.0','score':points})
     return sorted(items,key=lambda item:(-item['score'],item['club'].id))[:5]

@@ -53,6 +53,8 @@ def completion(id:str,db=Depends(get_db)):
             from .journey_assessment import score_task
             answer=answers.get(task['id']);payload=answer.payload if answer else None
             score=score_task(task,payload) if payload else None
+            if score and session.algorithm_version=='discovery-2.2.0' and task['mechanic']=='order':
+                score={'correct':int(score['correct']==score['total']),'total':1}
             import json
             labels={o['id']:o['label'] for o in task['config'].get('choices',[])}
             if payload and task['mechanic']=='draw':selected=f"{labels.get(payload['choice'],'Рисунок')}; штрихов: {len(payload['strokes'])}"

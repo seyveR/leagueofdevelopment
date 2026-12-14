@@ -12,7 +12,7 @@ import type {SettingsResponse} from '../experience/settings';
 
 
 type Test={code:string;name:string;description:string;duration:string;count:number;set_id:string|null;available:boolean};
-const names:Record<string,string>={attention:'Внимание',memory:'Память',logic:'Логика',spatial:'Пространственное мышление',imagination:'Воображение'};
+const names:Record<string,string>={thinking:'Мышление',planning:'Планирование',attention:'Внимание',memory:'Память',logic:'Логика',spatial:'Пространственное мышление',imagination:'Воображение'};
 const league=(age:number)=>age<=9?'Младшая':age<=12?'Средняя':'Старшая';
 function useChild(){const{data,activeId}=useApp();return data.children.find(c=>c.id===activeId)??data.children[0];}
 export function NewTests(){const{code}=useParams();const{data,refresh}=useApp(),child=useChild(),navigate=useNavigate(),action=useAction();const load=useResource(()=>child?request<Test[]>('/domain-tests?child_id='+child.id):Promise.resolve([]),child?.id);
@@ -32,7 +32,7 @@ export function Welcome(){return <main className='welcome-redesign'><img src='/r
 
 
 
-function ResultBars({scores}:{scores:unknown}){if(!scores||typeof scores!=='object')return null;return <>{Object.entries(scores).filter(([key])=>key in names).map(([key,value])=>{const group=value as {correct:number;total:number;percent:number};return <div className='result-chart-row' key={key}><span>{names[key]}</span><progress max={100} value={group.percent}/><span>{group.correct}/{group.total}</span></div>;})}</>;}
+function ResultBars({scores}:{scores:unknown}){if(!scores||typeof scores!=='object')return null;return <>{Object.entries(('cognitive' in scores?scores.cognitive:scores) as Record<string,unknown>).filter(([key])=>key in names).map(([key,value])=>{const group=value as {correct:number;total:number;percent:number};return <div className='result-chart-row' key={key}><span>{names[key]}</span><progress max={100} value={group.percent}/><span>{group.correct}/{group.total}</span></div>;})}</>;}
 export function SubscriptionBadge(){const load=useResource(platform.plans);return load.value?<p className='notice'>Тариф: {load.value.entitlement.name} · {load.value.entitlement.expires_at?'до '+date(load.value.entitlement.expires_at):'бесплатный доступ'}</p>:null;}
 
 

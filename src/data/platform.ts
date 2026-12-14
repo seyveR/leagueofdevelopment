@@ -1,6 +1,6 @@
 import {request,api} from './api';
 import type {Organization,Program,ProgramDetail,Booking,Plans,Specialist,Consultation,Notice,Account,ManagedUser,Review,Audit,Plan,Slot,Comparison} from '../platform/types';
-export const platform={recommendations:(id:string)=>request<import('../domain/api-models').Recommendation[]>('/market/recommendations/'+id),
+export const platform={recommendations:(id:string,purpose='strengths')=>request<import('../domain/api-models').Recommendation[]>('/market/recommendations/'+id+'?purpose='+encodeURIComponent(purpose)),
   catalog:(query:Record<string,string>)=>request<Program[]>('/market/programs?'+new URLSearchParams(Object.entries(query).filter(([,v])=>v))),
   program:(id:string)=>request<ProgramDetail>('/market/programs/'+id),favorites:()=>request<string[]>('/favorites'),favorite:(id:string,value:boolean)=>request('/favorites/'+id,value?'PUT':'DELETE'),
   review:(id:string,rating:number,message:string)=>request('/market/programs/'+id+'/reviews','POST',{rating,message}),
