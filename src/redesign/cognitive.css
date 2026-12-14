@@ -9,7 +9,32 @@
 .cognitive-metric progress::-webkit-progress-bar{background:#eee9f5}
 .cognitive-metric progress::-webkit-progress-value{background:#9680b9;border-radius:12px}
 .cognitive-metric progress::-moz-progress-bar{background:#9680b9;border-radius:12px}
-.practice-card{margin-top:28px;background:#fff5df}
-.direction-card{background:linear-gradient(115deg,#f0f3e5,#faf8f3)}
-.practice-card .button{width:100%;margin-top:12px}
+.result-followup{display:grid;gap:28px;margin-top:28px}
+.result-followup>.card{margin:0}
+.result-followup h2{margin-bottom:14px;line-height:1.25}
+.result-followup>.card>p:last-child{margin-bottom:0}
+.result-strengths{padding:24px}
+.recommended-development{min-width:0}
+.recommended-development>h2{font-size:clamp(23px,5.8vw,30px);max-width:480px;margin:0 0 12px}
+.development-intro{color:var(--muted);font-size:15px;line-height:1.55;margin-bottom:24px}
+.direction-group-label{font-size:14px;font-weight:650;color:var(--ink);margin:0 0 12px;line-height:1.4}
+.direction-list+.direction-group-label{margin-top:24px}
+.direction-list{display:grid;gap:16px}
+.development-card{display:flex;align-items:center;gap:18px;border-radius:20px;padding:24px 20px;min-height:120px;background:#f0edf8;border:1px solid transparent}
+.development-card>div{flex:1;min-width:0}
+.development-card h3{margin:0 0 8px;font-size:19px;line-height:1.25;color:#454252;overflow-wrap:normal}
+.development-card p{margin:0;font-size:14px;line-height:1.55;color:#55515f}
+.development-icon{display:grid;place-items:center;flex-shrink:0;width:52px;font-size:44px;line-height:1.1}
+.development-sport{background:linear-gradient(120deg,#edf4df,#f3f7e9)}
+.development-art{background:linear-gradient(120deg,#fff0cf,#fff6df)}
+.development-technical{background:linear-gradient(120deg,#ebe5fa,#f3effa)}
+.development-natural{background:linear-gradient(120deg,#e4f2e7,#f0f6e8)}
+.development-social{background:linear-gradient(120deg,#fce7e3,#fff0e8)}
+.recommended-development .development-action{display:flex;width:100%;min-height:58px;margin:28px 0 0;padding:16px 20px;font-size:17px;border-radius:16px}
+.development-explanation{margin-top:14px;color:var(--muted);font-size:14px}
+.development-explanation summary{font-weight:400;padding:10px 0}
+.development-explanation p{margin:10px 0 16px;line-height:1.6}
+.practice-card{background:#fff5df}
+.practice-card .button{display:flex;width:100%;margin-top:24px;min-height:56px;padding:14px 18px}
+@media(max-width:360px){.development-card{gap:12px;padding:20px 16px}.development-icon{width:42px;font-size:36px}.development-card h3{font-size:18px}}
 @media(min-width:900px){.cognitive-results{grid-template-columns:repeat(2,minmax(0,1fr))}}

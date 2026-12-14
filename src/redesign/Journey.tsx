@@ -107,13 +107,30 @@ function CognitiveResult({session,scores:s}:{session:Session;scores:JourneyScore
     <div className="cognitive-results">{Object.entries(s.cognitive!).map(([key,m])=><section className="card cognitive-metric" key={key}>
       <span className="cognitive-icon" aria-hidden="true">{icons[key]}</span><div><h3>{m.name}</h3><span>{m.percent}% выполнения заданий</span><progress max={100} value={m.percent} aria-label={m.name}/><small>{m.correct} из {m.total} верных действий · {m.tasks} заданий</small></div>
     </section>)}</div>
-    {strong.length>0&&<section className="card lavender"><h2>Что получилось лучше</h2><p>Задания на {strong.join(', ')}.</p></section>}
-    <h2>Рекомендуемое направление</h2>
-    {s.directions.length?s.directions.map(d=><section className="card direction-card" key={d.code}><h3>{d.name}</h3><p>{d.reason}</p></section>):<section className="card"><p>Пока нет основного направления. Можно начать с дополнительной практики и вернуться к заданиям позже.</p></section>}
-    {!!s.alternatives?.length&&<><h2>Можно попробовать</h2>{s.alternatives.map(d=><section className="card direction-card" key={d.code}><h3>{d.name}</h3><p>{d.reason}</p></section>)}</>}
-    {s.directions.length>0&&<Link className="button" to={`/sessions/${session.id}/recommendations`}>Подобрать кружки</Link>}
+    <div className="result-followup">
+    {strong.length>0&&<section className="card lavender result-strengths"><h2>Что получилось лучше</h2><p>Задания на {strong.join(', ')}.</p></section>}
+    <section className="recommended-development" aria-labelledby="development-title">
+      <h2 id="development-title">Рекомендованные сферы развития</h2>
+      <p className="development-intro">Подобраны по результатам выполненных заданий</p>
+      {s.directions.length?<><p className="direction-group-label">Основное направление</p><div className="direction-list">{s.directions.map(d=><DevelopmentCard direction={d} key={d.code}/>)}</div></>:<section className="card"><p>Пока нет основного направления. Можно начать с дополнительной практики и вернуться к заданиям позже.</p></section>}
+      {!!s.alternatives?.length&&<><h3 className="direction-group-label">Можно попробовать</h3><div className="direction-list">{s.alternatives.map(d=><DevelopmentCard direction={d} key={d.code}/>)}</div></>}
+      {s.directions.length>0&&<><Link className="button development-action" to={`/sessions/${session.id}/recommendations`}>Подобрать кружки</Link><details className="development-explanation"><summary>Как подобраны направления</summary>{[...s.directions,...(s.alternatives??[])].map(d=><p key={d.code}><strong>{d.name}.</strong> {d.reason}</p>)}</details></>}
+    </section>
     {!!s.support?.length&&<section className="card practice-card"><h2>Над чем поработать</h2>{s.support.map(m=><p key={m.code}><strong>{m.name}.</strong> {m.message}</p>)}{!!s.support_directions?.length&&<><p>Подберём занятия с учётом того, какие задания стоит потренировать.</p><Link className="button secondary" to={`/sessions/${session.id}/recommendations?purpose=support`}>Подобрать кружки для практики</Link></>}</section>}
     <section className="card"><h2>Подробности прохождения</h2>{s.task_details.map((t,i)=><details key={t.task_id}><summary>{i+1}. {t.prompt}</summary><p>{labels[t.metric]} · {t.score?.correct} из {t.score?.total} верных действий</p></details>)}</section>
     <Link className="back" to="/tests">Вернуться к тестам</Link>
+    </div>
   </>;
+}
+
+function DevelopmentCard({direction:d}:{direction:{code:string;name:string;reason:string}}){
+  const illustrations:Record<string,{icon:string;description:string}>={
+    sport:{icon:'⚽',description:'Подвижные игры, правила и план действий.'},
+    art:{icon:'🎨',description:'Работа с образами, цветом и деталями.'},
+    technical:{icon:'💻',description:'Логические задачи, алгоритмы и проекты.'},
+    natural:{icon:'🌿',description:'Наблюдения, опыты и поиск закономерностей.'},
+    social:{icon:'💬',description:'Общение, рассказы и совместные занятия.'},
+  };
+  const visual=illustrations[d.code]??{icon:'✨',description:d.reason};
+  return <article className={`development-card development-${d.code}`}><span className="development-icon" aria-hidden="true">{visual.icon}</span><div><h3>{d.name}</h3><p>{visual.description}</p></div></article>;
 }
